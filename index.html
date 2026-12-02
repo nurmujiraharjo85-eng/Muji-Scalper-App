@@ -1309,26 +1309,39 @@
             drawLine(ind.ema9, '#22d3ee', 1.8);
 
             // 5. Garis Setup Entry / SL / TP1 jika sinyal aktif
-            if (sig.type !== 'WAIT') {
-                const drawLevelLine = (priceVal, color, label) => {
-                    const y = priceToY(priceVal);
-                    ctx.save();
-                    ctx.setLineDash([4, 4]);
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 1.2;
-                    ctx.beginPath();
-                    ctx.moveTo(0, y);
-                    ctx.lineTo(plotWidth, y);
-                    ctx.stroke();
-                    ctx.restore();
+            
+        function triggerManualSide(side) {
+            if (!state.candles || state.candles.length === 0) return;
+            const lastCandle = state.candles[state.candles.length - 1];
+            const entry = Number(lastCandle.close);
+            const isBuy = side === 'BUY';
 
-                    ctx.fillStyle = color;
-                    ctx.font = 'bold 10px "JetBrains Mono", monospace';
-                    ctx.fillText(label, 8, y - 4);
-                };
-                drawLevelLine(sig.sl, '#f43f5e', `SL ${sig.sl.toFixed(inst.decimals)}`);
-                drawLevelLine(sig.tp1, '#10b981', `TP1 ${sig.tp1.toFixed(inst.decimals)}`);
-            }
+            const slInput = parseFloat(document.getElementById('input-sl-pips')?.value);
+            const slDist = !Number.isNaN(slInput) && slInput > 0
+                ? slInput
+                : (INSTRUMENTS[state.currentPair]?.defaultSlPips || 1.5);
+
+            const tp1Dist = slDist * 1.5;
+            const tp2Dist = slDist * 2.5;
+
+            state.currentSignal = {
+                ...(state.currentSignal || {}),
+                type: isBuy ? 'BUY' : 'SELL',
+                entry,
+                sl: isBuy ? entry - slDist : entry + slDist,
+                tp1: isBuy ? entry + tp1Dist : entry - tp1Dist,
+                tp2: isBuy ? entry + tp2Dist : entry - tp2Dist
+            };
+
+            const ind = calculateIndicators(state.candles);
+            updateUI(ind);
+            drawCharts(state.candles, ind);
+            showToast(
+                `Setup ${isBuy ? 'BUY' : 'SELL'} Ditampilkan`,
+                `Entry ${entry.toFixed(INSTRUMENTS[state.currentPair].decimals)} • SL & TP1/TP2 aktif di chart`,
+                isBuy ? 'buy' : 'sell'
+            );
+        }
 
             // 6. Garis & Badge Harga Live Terkini di Sumbu Y
             const lastCandle = candles[candles.length - 1];
