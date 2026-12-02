@@ -1308,86 +1308,10 @@
             drawLine(ind.ema21, '#f59e0b', 1.6);
             drawLine(ind.ema9, '#22d3ee', 1.8);
 
-                        
-        }
-                    // 5. Persistent Setup Levels (ENTRY, SL, TP1, TP2, TP3) & BUY/SELL Badge
-            const activeSig = (sig && sig.type && sig.type !== 'WAIT')
-                ? sig
-                : (state.activeSetup && state.activeSetup.type && state.activeSetup.type !== 'WAIT'
-                    ? state.activeSetup
-                    : null);
-
-            if (activeSig) {
-                state.activeSetup = {
-                    ...state.activeSetup,
-                    ...activeSig
-                };
-
-                const isLong = activeSig.type === 'BUY';
-                const entryVal = Number(activeSig.entry);
-                const fallbackRisk = Number.isFinite(entryVal)
-                    ? Math.max(Math.abs(entryVal - Number(activeSig.sl)), entryVal * 0.0015)
-                    : NaN;
-                const riskDist = Number.isFinite(Number(activeSig.risk)) && Number(activeSig.risk) > 0
-                    ? Number(activeSig.risk)
-                    : fallbackRisk;
-
-                const slVal = Number.isFinite(Number(activeSig.sl))
-                    ? Number(activeSig.sl)
-                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
-                        ? (isLong ? entryVal - riskDist : entryVal + riskDist)
-                        : NaN);
-
-                const tp1Val = Number.isFinite(Number(activeSig.tp1))
-                    ? Number(activeSig.tp1)
-                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
-                        ? (isLong ? entryVal + riskDist : entryVal - riskDist)
-                        : NaN);
-
-                const tp2Val = Number.isFinite(Number(activeSig.tp2))
-                    ? Number(activeSig.tp2)
-                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
-                        ? (isLong ? entryVal + riskDist * 2 : entryVal - riskDist * 2)
-                        : NaN);
-
-                const tp3Val = Number.isFinite(Number(activeSig.tp3))
-                    ? Number(activeSig.tp3)
-                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
-                        ? (isLong ? entryVal + riskDist * 3 : entryVal - riskDist * 3)
-                        : NaN);
-
-                const targetColor = isLong ? '#089981' : '#f23645';
-                const stopColor = '#5b9cf6';
-                const entryColor = '#9ca3af';
-
-                const levels = [
-                    { price: entryVal, color: entryColor, dash: [], text: `ENTRY ${Number.isFinite(entryVal) ? entryVal.toFixed(inst.decimals) : ''}` },
-                    { price: slVal, color: stopColor, dash: [5, 4], text: `SL ${Number.isFinite(slVal) ? slVal.toFixed(inst.decimals) : ''}` },
-                    { price: tp1Val, color: targetColor, dash: [2, 3], text: `TP1 ${Number.isFinite(tp1Val) ? tp1Val.toFixed(inst.decimals) : ''}` },
-                    { price: tp2Val, color: targetColor, dash: [2, 3], text: `TP2 ${Number.isFinite(tp2Val) ? tp2Val.toFixed(inst.decimals) : ''}` },
-                    { price: tp3Val, color: targetColor, dash: [2, 3], text: `TP3 ${Number.isFinite(tp3Val) ? tp3Val.toFixed(inst.decimals) : ''}` }
-                ];
-
-                levels.forEach((lv) => {
-                    if (!Number.isFinite(lv.price)) return;
-                    const y = priceToY(lv.price);
-
-
-                           
-                // 5. Garis Setup Entry / SL / TP1 jika sinyal aktif
-            const activeSig = (sig && sig.type && sig.type !== 'WAIT')
-                ? sig
-                : (state.activeSetup && state.activeSetup.type && state.activeSetup.type !== 'WAIT'
-                    ? state.activeSetup
-                    : null);
-
-            if (activeSig) {
-                state.activeSetup = { ...state.activeSetup, ...activeSig };
-
+            // 5. Garis Setup Entry / SL / TP1 jika sinyal aktif
+            if (sig.type !== 'WAIT') {
                 const drawLevelLine = (priceVal, color, label) => {
-                    const numPrice = Number(priceVal);
-                    if (!Number.isFinite(numPrice)) return;
-                    const y = priceToY(numPrice);
+                    const y = priceToY(priceVal);
                     ctx.save();
                     ctx.setLineDash([4, 4]);
                     ctx.strokeStyle = color;
@@ -1402,15 +1326,9 @@
                     ctx.font = 'bold 10px "JetBrains Mono", monospace';
                     ctx.fillText(label, 8, y - 4);
                 };
-
-                if (Number.isFinite(Number(activeSig.entry))) {
-                    drawLevelLine(activeSig.entry, '#9ca3af', `ENTRY ${Number(activeSig.entry).toFixed(inst.decimals)}`);
-                }
-                drawLevelLine(activeSig.sl, '#f43f5e', `SL ${Number(activeSig.sl).toFixed(inst.decimals)}`);
-                drawLevelLine(activeSig.tp1, '#10b981', `TP1 ${Number(activeSig.tp1).toFixed(inst.decimals)}`);
+                drawLevelLine(sig.sl, '#f43f5e', `SL ${sig.sl.toFixed(inst.decimals)}`);
+                drawLevelLine(sig.tp1, '#10b981', `TP1 ${sig.tp1.toFixed(inst.decimals)}`);
             }
-
-
 
             // 6. Garis & Badge Harga Live Terkini di Sumbu Y
             const lastCandle = candles[candles.length - 1];
