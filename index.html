@@ -1308,125 +1308,74 @@
             drawLine(ind.ema21, '#f59e0b', 1.6);
             drawLine(ind.ema9, '#22d3ee', 1.8);
 
-                        // 5. Garis Setup ENTRY / SL / TP1 / TP2 jika sinyal aktif
-            if (sig && sig.type !== 'WAIT') {
-                const isBuy = sig.type === 'BUY';
-                const entryVal = Number(sig.entry);
-                const slVal = Number(sig.sl);
-                const tp1Val = Number(sig.tp1);
-                const tp2Val = Number.isFinite(Number(sig.tp2))
-                    ? Number(sig.tp2)
-                    : (Number.isFinite(entryVal) && Number.isFinite(tp1Val)
-                        ? entryVal + (tp1Val - entryVal) * 1.65
-                        : NaN);
-
-                const setupLevels = [
-                    {
-                        price: entryVal,
-                        color: isBuy ? '#38bdf8' : '#fb923c',
-                        dash: [6, 3],
-                        label: `${sig.type} ENTRY ${Number.isFinite(entryVal) ? entryVal.toFixed(inst.decimals) : ''}`
-                    },
-                    {
-                        price: slVal,
-                        color: '#f43f5e',
-                        dash: [4, 4],
-                        label: `SL ${Number.isFinite(slVal) ? slVal.toFixed(inst.decimals) : ''}`
-                    },
-                    {
-                        price: tp1Val,
-                        color: '#10b981',
-                        dash: [4, 4],
-                        label: `TP1 ${Number.isFinite(tp1Val) ? tp1Val.toFixed(inst.decimals) : ''}`
-                    },
-                    {
-                        price: tp2Val,
-                        color: '#2dd4bf',
-                        dash: [2, 3],
-                        label: `TP2 ${Number.isFinite(tp2Val) ? tp2Val.toFixed(inst.decimals) : ''}`
-                    }
-                ];
-
-                setupLevels.forEach((lvl) => {
-                    if (!Number.isFinite(lvl.price)) return;
-                    const y = priceToY(lvl.price);
-
-                    ctx.save();
-                    ctx.setLineDash(lvl.dash);
-                    ctx.strokeStyle = lvl.color;
-                    ctx.lineWidth = lvl.label.includes('ENTRY') ? 1.6 : 1.2;
-                    ctx.beginPath();
-                    ctx.moveTo(0, y);
-                    ctx.lineTo(plotWidth, y);
-                    ctx.stroke();
-                    ctx.restore();
-
-                    ctx.save();
-                    ctx.font = 'bold 10px "JetBrains Mono", monospace';
-                    const padX = 5;
-                    const boxW = ctx.measureText(lvl.label).width + padX * 2;
-                    const boxH = 16;
-                    const boxX = 6;
-                    const boxY = Math.max(4, Math.min(height - boxH - 4, y - boxH / 2));
-
-                    ctx.fillStyle = lvl.color;
-                    ctx.beginPath();
-                    ctx.roundRect(boxX, boxY, boxW, boxH, 3);
-                    ctx.fill();
-
-                    ctx.fillStyle = '#090d16';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(lvl.label, boxX + padX, boxY + boxH / 2 + 0.5);
-                    ctx.restore();
-                });
+                        
         }
-                                 // 5. Garis Setup ENTRY / SL / TP1 / TP2 jika sinyal aktif
-            if (sig && sig.type !== 'WAIT') {
-                const isBuy = sig.type === 'BUY';
-                const entryVal = Number(sig.entry);
-                const slVal = Number(sig.sl);
-                const tp1Val = Number(sig.tp1);
-                const tp2Val = Number.isFinite(Number(sig.tp2))
-                    ? Number(sig.tp2)
-                    : (Number.isFinite(entryVal) && Number.isFinite(tp1Val)
-                        ? entryVal + (tp1Val - entryVal) * 1.65
+                        // 5. Persistent Setup Levels (ENTRY, SL, TP1, TP2, TP3) & BUY/SELL Badge
+            const activeSig = (sig && sig.type && sig.type !== 'WAIT')
+                ? sig
+                : (state.activeSetup && state.activeSetup.type && state.activeSetup.type !== 'WAIT'
+                    ? state.activeSetup
+                    : null);
+
+            if (activeSig) {
+                state.activeSetup = {
+                    ...state.activeSetup,
+                    ...activeSig
+                };
+
+                const isLong = activeSig.type === 'BUY';
+                const entryVal = Number(activeSig.entry);
+                const fallbackRisk = Number.isFinite(entryVal)
+                    ? Math.max(Math.abs(entryVal - Number(activeSig.sl)), entryVal * 0.0015)
+                    : NaN;
+                const riskDist = Number.isFinite(Number(activeSig.risk)) && Number(activeSig.risk) > 0
+                    ? Number(activeSig.risk)
+                    : fallbackRisk;
+
+                const slVal = Number.isFinite(Number(activeSig.sl))
+                    ? Number(activeSig.sl)
+                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
+                        ? (isLong ? entryVal - riskDist : entryVal + riskDist)
                         : NaN);
 
-                const setupLevels = [
-                    {
-                        price: entryVal,
-                        color: isBuy ? '#38bdf8' : '#fb923c',
-                        dash: [6, 3],
-                        label: `${sig.type} ENTRY ${Number.isFinite(entryVal) ? entryVal.toFixed(inst.decimals) : ''}`
-                    },
-                    {
-                        price: slVal,
-                        color: '#f43f5e',
-                        dash: [4, 4],
-                        label: `SL ${Number.isFinite(slVal) ? slVal.toFixed(inst.decimals) : ''}`
-                    },
-                    {
-                        price: tp1Val,
-                        color: '#10b981',
-                        dash: [4, 4],
-                        label: `TP1 ${Number.isFinite(tp1Val) ? tp1Val.toFixed(inst.decimals) : ''}`
-                    },
-                    {
-                        price: tp2Val,
-                        color: '#2dd4bf',
-                        dash: [2, 3],
-                        label: `TP2 ${Number.isFinite(tp2Val) ? tp2Val.toFixed(inst.decimals) : ''}`
-                    }
+                const tp1Val = Number.isFinite(Number(activeSig.tp1))
+                    ? Number(activeSig.tp1)
+                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
+                        ? (isLong ? entryVal + riskDist : entryVal - riskDist)
+                        : NaN);
+
+                const tp2Val = Number.isFinite(Number(activeSig.tp2))
+                    ? Number(activeSig.tp2)
+                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
+                        ? (isLong ? entryVal + riskDist * 2 : entryVal - riskDist * 2)
+                        : NaN);
+
+                const tp3Val = Number.isFinite(Number(activeSig.tp3))
+                    ? Number(activeSig.tp3)
+                    : (Number.isFinite(entryVal) && Number.isFinite(riskDist)
+                        ? (isLong ? entryVal + riskDist * 3 : entryVal - riskDist * 3)
+                        : NaN);
+
+                const targetColor = isLong ? '#089981' : '#f23645';
+                const stopColor = '#5b9cf6';
+                const entryColor = '#9ca3af';
+
+                const levels = [
+                    { price: entryVal, color: entryColor, dash: [], text: `ENTRY ${Number.isFinite(entryVal) ? entryVal.toFixed(inst.decimals) : ''}` },
+                    { price: slVal, color: stopColor, dash: [5, 4], text: `SL ${Number.isFinite(slVal) ? slVal.toFixed(inst.decimals) : ''}` },
+                    { price: tp1Val, color: targetColor, dash: [2, 3], text: `TP1 ${Number.isFinite(tp1Val) ? tp1Val.toFixed(inst.decimals) : ''}` },
+                    { price: tp2Val, color: targetColor, dash: [2, 3], text: `TP2 ${Number.isFinite(tp2Val) ? tp2Val.toFixed(inst.decimals) : ''}` },
+                    { price: tp3Val, color: targetColor, dash: [2, 3], text: `TP3 ${Number.isFinite(tp3Val) ? tp3Val.toFixed(inst.decimals) : ''}` }
                 ];
 
-                setupLevels.forEach((lvl) => {
-                    if (!Number.isFinite(lvl.price)) return;
-                    const y = priceToY(lvl.price);
+                levels.forEach((lv) => {
+                    if (!Number.isFinite(lv.price)) return;
+                    const y = priceToY(lv.price);
 
                     ctx.save();
-                    ctx.setLineDash(lvl.dash);
-                    ctx.strokeStyle = lvl.color;
-                    ctx.lineWidth = lvl.label.includes('ENTRY') ? 1.6 : 1.2;
+                    ctx.setLineDash(lv.dash);
+                    ctx.strokeStyle = lv.color;
+                    ctx.lineWidth = lv.text.startsWith('ENTRY') ? 1.5 : 1.1;
                     ctx.beginPath();
                     ctx.moveTo(0, y);
                     ctx.lineTo(plotWidth, y);
@@ -1435,24 +1384,48 @@
 
                     ctx.save();
                     ctx.font = 'bold 10px "JetBrains Mono", monospace';
-                    const padX = 5;
-                    const boxW = ctx.measureText(lvl.label).width + padX * 2;
-                    const boxH = 16;
-                    const boxX = 6;
-                    const boxY = Math.max(4, Math.min(height - boxH - 4, y - boxH / 2));
-
-                    ctx.fillStyle = lvl.color;
+                    const bw = ctx.measureText(lv.text).width + 10;
+                    const by = Math.max(4, Math.min(height - 20, y - 8));
+                    ctx.fillStyle = lv.color;
                     ctx.beginPath();
-                    ctx.roundRect(boxX, boxY, boxW, boxH, 3);
+                    ctx.roundRect(6, by, bw, 16, 3);
                     ctx.fill();
 
-                    ctx.fillStyle = '#090d16';
+                    ctx.fillStyle = '#ffffff';
                     ctx.textBaseline = 'middle';
-                    ctx.fillText(lvl.label, boxX + padX, boxY + boxH / 2 + 0.5);
+                    ctx.fillText(lv.text, 11, by + 8.5);
                     ctx.restore();
                 });
-            }
-            
+
+                if (Array.isArray(candles) && candles.length > 0) {
+                    const lastCandle = candles[candles.length - 1];
+                    const sigX = candleToX(candles.length - 1);
+                    const sigY = isLong
+                        ? priceToY(lastCandle.low) + 14
+                        : priceToY(lastCandle.high) - 14;
+
+                    ctx.save();
+                    ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                    const tag = activeSig.type;
+                    const tw = ctx.measureText(tag).width + 12;
+                    const th = 18;
+                    const tx = Math.max(6, Math.min(plotWidth - tw - 6, sigX - tw / 2));
+                    const ty = Math.max(6, Math.min(height - th - 6, sigY - th / 2));
+
+                    ctx.fillStyle = targetColor;
+                    ctx.beginPath();
+                    ctx.roundRect(tx, ty, tw, th, 4);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(tag, tx + tw / 2, ty + th / 2 + 0.5);
+                    ctx.restore();
+                }
+        }
+                           
+    
 
 
             // 6. Garis & Badge Harga Live Terkini di Sumbu Y
