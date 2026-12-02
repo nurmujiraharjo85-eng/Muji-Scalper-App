@@ -1372,29 +1372,44 @@
                     if (!Number.isFinite(lv.price)) return;
                     const y = priceToY(lv.price);
 
+
+                           
+                // 5. Garis Setup Entry / SL / TP1 jika sinyal aktif
+            const activeSig = (sig && sig.type && sig.type !== 'WAIT')
+                ? sig
+                : (state.activeSetup && state.activeSetup.type && state.activeSetup.type !== 'WAIT'
+                    ? state.activeSetup
+                    : null);
+
+            if (activeSig) {
+                state.activeSetup = { ...state.activeSetup, ...activeSig };
+
+                const drawLevelLine = (priceVal, color, label) => {
+                    const numPrice = Number(priceVal);
+                    if (!Number.isFinite(numPrice)) return;
+                    const y = priceToY(numPrice);
                     ctx.save();
-                    ctx.setLineDash(lv.dash);
-                    ctx.strokeStyle = lv.color;
-                    ctx.lineWidth = lv.text.startsWith('ENTRY') ? 1.5 : 1.1;
+                    ctx.setLineDash([4, 4]);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.2;
                     ctx.beginPath();
                     ctx.moveTo(0, y);
                     ctx.lineTo(plotWidth, y);
                     ctx.stroke();
                     ctx.restore();
 
-                    ctx.save();
+                    ctx.fillStyle = color;
                     ctx.font = 'bold 10px "JetBrains Mono", monospace';
-                    const bw = ctx.measureText(lv.text).width + 10;
-                    const by = Math.max(4, Math.min(height - 20, y - 8));
-                    ctx.fillStyle = lv.color;
-                    ctx.beginPath();
-                    ctx.roundRect(6, by, bw, 16, 3);
-                    ctx.fill();
+                    ctx.fillText(label, 8, y - 4);
+                };
 
-                    ctx.fillStyle = '#ffffff
+                if (Number.isFinite(Number(activeSig.entry))) {
+                    drawLevelLine(activeSig.entry, '#9ca3af', `ENTRY ${Number(activeSig.entry).toFixed(inst.decimals)}`);
+                }
+                drawLevelLine(activeSig.sl, '#f43f5e', `SL ${Number(activeSig.sl).toFixed(inst.decimals)}`);
+                drawLevelLine(activeSig.tp1, '#10b981', `TP1 ${Number(activeSig.tp1).toFixed(inst.decimals)}`);
+            }
 
-                           
-    
 
 
             // 6. Garis & Badge Harga Live Terkini di Sumbu Y
