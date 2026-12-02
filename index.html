@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>M1 Scalper Pro — Terminal Sinyal & Analisis Eksekusi Cepat</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk Audio Alert tanpa URL eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        terminal: {
+                            bg: '#090d16',
+                            panel: '#111827',
+                            border: '#1f2937',
+                            hover: '#1e293b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #090d16;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        /* Custom Scrollbar untuk terminal look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2937;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #374151;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(16, 185, 129, 0.3); }
+            50% { border-color: rgba(16, 185, 129, 0.9); }
+        }
+        @keyframes pulse-border-red {
+            0%, 100% { border-color: rgba(244, 63, 94, 0.3); }
+            50% { border-color: rgba(244, 63, 94, 0.9); }
+        }
+        .signal-buy-active {
+            animation: pulse-border 2s infinite;
+        }
+        .signal-sell-active {
+            animation: pulse-border-red 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- HEADER PROFESIONAL -->
+    <header class="bg-terminal-panel border-b border-terminal-border sticky top-0 z-30 px-3 py-2.5 lg:px-5">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            
+            <!-- Brand & Pair Selector -->
+            <div class="flex items-center gap-3 flex-wrap">
+                <div class="flex items-center gap-2 pr-3 border-r border-terminal-border">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                        <i data-lucide="activity" class="w-5 h-5 text-slate-950 stroke-[2.5]"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-white tracking-tight text-sm sm:text-base">SCALPER<span class="text-emerald-400">M1</span></span>
+                            <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">PRO</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 hidden sm:block">Algo Confluence Terminal</p>
+                    </div>
+                </div>
+
+                <!-- Pilihan Instrumen -->
+                <div class="flex items-center gap-2">
+                    <label for="pair-select" class="sr-only">Pilih Instrumen</label>
+                    <div class="relative">
+                        <select id="pair-select" class="appearance-none bg-slate-900 hover:bg-slate-800 text-white font-mono font-bold text-sm pl-3 pr-8 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-emerald-500 transition cursor-pointer">
+                            <option value="XAUUSD">XAUUSD (Gold)</option>
+                            <option value="EURUSD">EURUSD</option>
+                            <option value="GBPUSD">GBPUSD</option>
+                            <option value="USDJPY">USDJPY</option>
+                            <option value="BTCUSD">BTCUSD</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <!-- Live Price Ticker -->
+                    <div class="flex items-baseline gap-2 bg-slate-900/90 px-3 py-1 rounded-lg border border-slate-800">
+                        <span id="header-price" class="font-mono font-bold text-base sm:text-lg text-white tabular-nums">2645.50</span>
+                        <span id="header-spread" class="text-[11px] font-mono text-slate-400">Spread: <span class="text-cyan-400">1.2</span></span>
+                    </div>
+                </div>
+
+                <!-- Timeframe Badge & Countdown Candle -->
+                <div class="hidden md:flex items-center gap-2 bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-xs font-bold text-amber-400 font-mono">TF: M1</span>
+                    <span class="text-slate-600">|</span>
+                    <div class="flex items-center gap-1 text-xs font-mono text-slate-300">
+                        <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
+                        <span>Candle:</span>
+                        <span id="candle-timer" class="text-white font-bold tabular-nums">00:45</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Sesi Market & Kontrol Simulasi -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <!-- Indikator Sesi Market -->
+                <div class="hidden xl:flex items-center gap-1.5 bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800 text-xs">
+                    <span class="text-slate-400 mr-1 font-medium">Sesi:</span>
+                    <span id="session-asia" class="px-2 py-0.5 rounded font-mono text-[11px] font-medium bg-slate-800 text-slate-400">ASIA</span>
+                    <span id="session-london" class="px-2 py-0.5 rounded font-mono text-[11px] font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>LONDON
+                    </span>
+                    <span id="session-ny" class="px-2 py-0.5 rounded font-mono text-[11px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">NEW YORK</span>
+                </div>
+
+                <!-- Speed Selector -->
+                <div class="flex items-center bg-slate-900 rounded-lg border border-slate-800 p-0.5 text-xs font-mono">
+                    <button data-speed="1000" class="speed-btn px-2 py-1 rounded-md bg-slate-700 text-white font-semibold transition">1x</button>
+                    <button data-speed="400" class="speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition">2.5x</button>
+                    <button data-speed="150" class="speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition">6x</button>
+                </div>
+
+                <!-- Tombol Audio Alert -->
+                <button id="btn-audio" title="Suara Notifikasi Sinyal" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-400 transition flex items-center gap-1.5 text-xs font-medium">
+                    <i id="icon-audio" data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Audio ON</span>
+                </button>
+
+                <!-- Tombol Simulasi Live Tick / Pause -->
+                <button id="btn-toggle-sim" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+                    <span id="sim-indicator" class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                    <span id="sim-text">Live Tick Aktif</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN TERMINAL WORKSPACE -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 lg:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- KOLOM KIRI (8/12): CHART CANDLESTICK M1 + OSCILLATOR + SIGNAL LOG -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            
+            <!-- CONTAINER CHART UTAMA & OSCILLATOR -->
+            <div class="bg-terminal-panel border border-terminal-border rounded-xl overflow-hidden flex flex-col shadow-xl">
+                <!-- Chart Toolbar / Legend -->
+                <div class="px-3 py-2 border-b border-terminal-border bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-3 font-mono">
+                        <span class="font-bold text-white flex items-center gap-1.5">
+                            <span id="legend-pair">XAUUSD</span> • M1
+                        </span>
+                        <span class="flex items-center gap-1 text-cyan-400">
+                            <span class="w-2.5 h-0.5 bg-cyan-400 inline-block"></span> EMA 9: <b id="val-ema9" class="tabular-nums">-</b>
+                        </span>
+                        <span class="flex items-center gap-1 text-amber-400">
+                            <span class="w-2.5 h-0.5 bg-amber-400 inline-block"></span> EMA 21: <b id="val-ema21" class="tabular-nums">-</b>
+                        </span>
+                        <span class="flex items-center gap-1 text-indigo-400">
+                            <span class="w-2.5 h-2 rounded-sm bg-indigo-500/30 border border-indigo-400 inline-block"></span> BB (20,2)
+                        </span>
+                    </div>
+
+                    <!-- OHLC Live Readout -->
+                    <div class="flex items-center gap-2.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                        <span>O: <b id="ohlc-o" class="text-slate-200">-</b></span>
+                        <span>H: <b id="ohlc-h" class="text-emerald-400">-</b></span>
+                        <span>L: <b id="ohlc-l" class="text-rose-400">-</b></span>
+                        <span>C: <b id="ohlc-c" class="text-white">-</b></span>
+                    </div>
+                </div>
+
+                <!-- Main Candlestick Canvas -->
+                <div id="chart-wrapper" class="relative w-full h-[320px] sm:h-[380px] bg-[#0b101b] select-none">
+                    <canvas id="main-chart" class="w-full h-full block"></canvas>
+                    <!-- Watermark -->
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03]">
+                        <span id="chart-watermark" class="font-mono font-extrabold text-6xl sm:text-8xl tracking-widest text-white">XAUUSD M1</span>
+                    </div>
+                </div>
+
+                <!-- Oscillator Sub-panel Header -->
+                <div class="px-3 py-1.5 border-t border-b border-terminal-border bg-slate-900/70 flex items-center justify-between text-xs font-mono">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-300 font-semibold">RSI (7) Momentum Cepat</span>
+                        <span id="val-rsi" class="px-1.5 py-0.5 rounded bg-slate-800 text-purple-400 font-bold tabular-nums">50.0</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] text-slate-400">
+                        <span class="text-rose-400">OB: 75</span>
+                        <span class="text-emerald-400">OS: 25</span>
+                    </div>
+                </div>
+
+                <!-- RSI Canvas -->
+                <div id="rsi-wrapper" class="relative w-full h-[110px] bg-[#090d16] select-none">
+                    <canvas id="rsi-chart" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- RIWAYAT SINYAL & PAPER TRADE LOG -->
+            <div class="bg-terminal-panel border border-terminal-border rounded-xl overflow-hidden shadow-xl flex flex-col">
+                <div class="px-4 py-3 border-b border-terminal-border flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="history" class="w-4 h-4 text-cyan-400"></i>
+                        <h2 class="font-bold text-sm text-white">Log Sinyal & Eksekusi Paper Trade</h2>
+                        <span id="log-count" class="text-xs font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs font-mono">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400">Win Rate:</span>
+                            <span id="stat-winrate" class="font-bold text-emerald-400">0%</span>
+                        </div>
+                        <span class="text-slate-700">|</span>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400">Total PnL:</span>
+                            <span id="stat-pnl" class="font-bold text-white">$0.00</span>
+                        </div>
+                        <button id="btn-clear-log" class="ml-2 text-slate-400 hover:text-rose-400 transition p-1" title="Bersihkan Riwayat">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto max-h-[260px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900/90 text-[11px] font-mono uppercase text-slate-400 border-b border-terminal-border">
+                                <th class="py-2.5 px-3">Waktu</th>
+                                <th class="py-2.5 px-3">Pair</th>
+                                <th class="py-2.5 px-3">Arah</th>
+                                <th class="py-2.5 px-3">Entry</th>
+                                <th class="py-2.5 px-3">SL</th>
+                                <th class="py-2.5 px-3">TP 1 / TP 2</th>
+                                <th class="py-2.5 px-3">Lot</th>
+                                <th class="py-2.5 px-3">Status</th>
+                                <th class="py-2.5 px-3 text-right">Est. PnL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="signal-log-body" class="divide-y divide-slate-800/70 text-xs font-mono tabular-nums">
+                            <tr id="empty-log-row">
+                                <td colspan="9" class="py-8 text-center text-slate-500 font-sans">
+                                    Menunggu sinyal confluence M1 muncul atau klik tombol <b class="text-slate-300">Eksekusi Paper Trade</b>...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- KOLOM KANAN (4/12): SIGNAL ALERT BOX + RISK MANAGEMENT CALCULATOR -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- PANEL SINYAL ENTRY REAL-TIME -->
+            <div id="signal-card" class="bg-terminal-panel border-2 border-terminal-border rounded-xl p-4 shadow-xl transition-all duration-300">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="relative flex h-2.5 w-2.5">
+                            <span id="signal-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                            <span id="signal-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+                        </span>
+                        <h2 class="font-bold text-sm uppercase tracking-wider text-slate-300">Detektor Sinyal M1</h2>
+                    </div>
+                    <span id="signal-timestamp" class="text-[11px] font-mono text-slate-400">Scanning...</span>
+                </div>
+
+                <!-- Status Utama Sinyal -->
+                <div id="signal-banner" class="rounded-xl p-4 bg-slate-900/90 border border-slate-800 text-center mb-4 transition-colors">
+                    <div class="text-[11px] font-mono uppercase tracking-widest text-slate-400 mb-1">Status Setup Saat Ini</div>
+                    <div id="signal-action" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-400 font-mono">
+                        WAIT / NO SETUP
+                    </div>
+                    <div class="mt-2 flex items-center justify-center gap-2">
+                        <span class="text-xs text-slate-400">Skor Confluence:</span>
+                        <div class="w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="signal-score-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 35%"></div>
+                        </div>
+                        <span id="signal-score-text" class="text-xs font-mono font-bold text-white">35%</span>
+                    </div>
+                </div>
+
+                <!-- Checklist Confluence 3 Pilar -->
+                <div class="space-y-2 mb-4">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Analisis Confluence Strategi</div>
+                    
+                    <!-- Filter 1: Trend EMA -->
+                    <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800/80 text-xs">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-cyan-400"></i>
+                            <span class="text-slate-300">Trend (EMA 9 vs 21)</span>
+                        </div>
+                        <span id="conf-trend" class="font-mono font-semibold text-slate-400">Netral</span>
+                    </div>
+
+                    <!-- Filter 2: Momentum RSI 7 -->
+                    <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800/80 text-xs">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="gauge" class="w-4 h-4 text-purple-400"></i>
+                            <span class="text-slate-300">Momentum RSI (7)</span>
+                        </div>
+                        <span id="conf-rsi" class="font-mono font-semibold text-slate-400">Zona Netral</span>
+                    </div>
+
+                    <!-- Filter 3: Price Action -->
+                    <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800/80 text-xs">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="candlestick-chart" class="w-4 h-4 text-amber-400"></i>
+                            <span class="text-slate-300">Price Action M1</span>
+                        </div>
+                        <span id="conf-pa" class="font-mono font-semibold text-slate-400">Konsolidasi</span>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Cepat -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-force-signal" class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer" title="Simulasikan kemunculan setup valid untuk pengujian">
+                        <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Simulasi Setup</span>
+                    </button>
+                    <button id="btn-paper-trade" class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>Paper Trade</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KALKULATOR RISK MANAGEMENT & TRADE SETUP OTOMATIS -->
+            <div class="bg-terminal-panel border border-terminal-border rounded-xl p-4 shadow-xl flex flex-col gap-3.5">
+                <div class="flex items-center justify-between border-b border-terminal-border pb-2.5">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                        <h2 class="font-bold text-sm text-white">Setup & Kalkulator Risiko</h2>
+                    </div>
+                    <span id="setup-direction-badge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">AUTO</span>
+                </div>
+
+                <!-- Input Modal & Risiko -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="input-balance" class="block text-[11px] text-slate-400 mb-1">Saldo Akun ($)</label>
+                        <input type="number" id="input-balance" value="1000" min="10" step="10" class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="input-risk" class="block text-[11px] text-slate-400 mb-1">Risiko / Trade (%)</label>
+                        <input type="number" id="input-risk" value="1.0" min="0.1" max="10" step="0.1" class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Target SL dalam Pips/Poin -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="input-sl-pips" class="block text-[11px] text-slate-400 mb-1">Jarak SL (<span id="unit-label">Pips</span>)</label>
+                        <input type="number" id="input-sl-pips" value="15" min="1" step="1" class="w-full bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:outline-none">
+                    </div>
+                    <div class="bg-slate-900/90 border border-emerald-500/30 rounded-lg px-3 py-1.5 flex flex-col justify-center">
+                        <span class="text-[10px] text-slate-400 uppercase">Rekomendasi Lot</span>
+                        <div class="flex items-baseline justify-between">
+                            <span id="calc-lot" class="text-base font-mono font-extrabold text-emerald-400">0.07</span>
+                            <span id="calc-risk-usd" class="text-[11px] font-mono text-rose-400">-$10.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Level Harga Entry, SL, TP1, TP2 -->
+                <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800 space-y-2 font-mono text-xs tabular-nums">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Harga Entry:</span>
+                        <span id="level-entry" class="font-bold text-white text-sm">-</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-rose-400 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Stop Loss (SL):
+                        </span>
+                        <span id="level-sl" class="font-bold text-rose-400">-</span>
+                    </div>
+                    <div class="border-t border-slate-800/80 my-1"></div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-emerald-400 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> TP 1 (RR 1:1.5):
+                        </span>
+                        <span id="level-tp1" class="font-bold text-emerald-400">-</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-cyan-400 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> TP 2 (RR 1:2.0):
+                        </span>
+                        <span id="level-tp2" class="font-bold text-cyan-400">-</span>
+                    </div>
+                </div>
+
+                <!-- Auto-execute toggle -->
+                <label class="flex items-center justify-between bg-slate-900/50 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer select-none">
+                    <span class="text-xs text-slate-300">Auto-Log Sinyal Valid ke Riwayat</span>
+                    <input type="checkbox" id="chk-autolog" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                </label>
+            </div>
+        </div>
+    </main>
+
+    <!-- FOOTER DISCLAIMER -->
+    <footer class="bg-terminal-panel border-t border-terminal-border px-4 py-3 mt-auto">
+        <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+            <div class="flex items-center gap-2 text-center sm:text-left">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                <p>
+                    <strong class="text-slate-300">DISCLAIMER EDUKASI:</strong> Aplikasi ini menggunakan simulasi data harga sintetis secara <em>real-time</em> untuk tujuan edukasi, latihan manajemen risiko, dan pengujian strategi scalping M1. Bukan merupakan saran keuangan atau ajakan investasi.
+                </p>
+            </div>
+            <div class="font-mono text-slate-500 shrink-0">
+                M1 Scalper Engine v2.6 • Local Simulation
+            </div>
+        </div>
+    </footer>
+
+    <!-- LOGIKA APLIKASI & ENGINE SIMULASI -->
+    <script>
+        // Inisialisasi ikon Lucide
+        lucide.createIcons();
+
+        // Konfigurasi Instrumen Trading
+        const INSTRUMENTS = {
+            XAUUSD: {
+                name: 'XAUUSD',
+                basePrice: 2645.50,
+                decimals: 2,
+                pipSize: 0.10,     // 1 pip = $0.10 per oz (10 points)
+                pipValuePerLot: 10, // $10 per pip untuk 1.00 lot standar
+                volatility: 0.45,
+                defaultSlPips: 15,
+                spread: 1.2,
+                unit: 'Pips'
+            },
+            EURUSD: {
+                name: 'EURUSD',
+                basePrice: 1.08450,
+                decimals: 5,
+                pipSize: 0.00010,
+                pipValuePerLot: 10,
+                volatility: 0.00018,
+                defaultSlPips: 6,
+                spread: 0.6,
+                unit: 'Pips'
+            },
+            GBPUSD: {
+                name: 'GBPUSD',
+                basePrice: 1.26820,
+                decimals: 5,
+                pipSize: 0.00010,
+                pipValuePerLot: 10,
+                volatility: 0.00024,
+                defaultSlPips: 8,
+                spread: 0.9,
+                unit: 'Pips'
+            },
+            USDJPY: {
+                name: 'USDJPY',
+                basePrice: 151.420,
+                decimals: 3,
+                pipSize: 0.010,
+                pipValuePerLot: 6.6,
+                volatility: 0.022,
+                defaultSlPips: 7,
+                spread: 0.8,
+                unit: 'Pips'
+            },
+            BTCUSD: {
+                name: 'BTCUSD',
+                basePrice: 94250.0,
+                decimals: 1,
+                pipSize: 10.0,
+                pipValuePerLot: 10,
+                volatility: 32.0,
+                defaultSlPips: 12,
+                spread: 15.0,
+                unit: 'x$10'
+            }
+        };
+
+        // State Utama Aplikasi
+        const state = {
+            currentPair: 'XAUUSD',
+            candles: [],          // Array objek { time, open, high, low, close }
+            maxCandles: 65,
+            tickCountInCandle: 0,
+            ticksPerCandle: 20,   // 20 ticks = 1 candle M1 agar simulasi terasa responsif & dinamis
+            isRunning: true,
+            tickSpeedMs: 1000,
+            audioEnabled: true,
+            trendBias: 0,         // Bias pergerakan untuk menciptakan gelombang trend yang realistis
+            biasDuration: 0,
+            currentSignal: {
+                type: 'WAIT',     // 'BUY', 'SELL', 'WAIT'
+                score: 35,
+                entry: 0,
+                sl: 0,
+                tp1: 0,
+                tp2: 0,
+                timestamp: null
+            },
+            lastSignalCandleIndex: -10,
+            trades: []            // Riwayat paper trade / sinyal
+        };
+
+        let tickInterval = null;
+        let synth = null;
+
+        // ==========================================
+        // AUDIO ENGINE (Tone.js)
+        // ==========================================
+        function playSignalSound(type) {
+            if (!state.audioEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -8;
+                }
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'BUY') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                    synth.triggerAttackRelease(['C6'], '8n', now + 0.12);
+                } else if (type === 'SELL') {
+                    synth.triggerAttackRelease(['A4', 'F4', 'D4'], '16n', now);
+                    synth.triggerAttackRelease(['A3'], '8n', now + 0.12);
+                } else if (type === 'TP') {
+                    synth.triggerAttackRelease(['E5', 'B5'], '16n', now);
+                }
+            } catch (e) {
+                console.warn('Audio belum aktif karena interaksi browser:', e);
+            }
+        }
+
+        // ==========================================
+        // TOAST NOTIFICATION (Pengganti alert)
+        // ==========================================
+        function showToast(title, message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                buy: 'bg-slate-900 border-emerald-500 text-emerald-400',
+                sell: 'bg-slate-900 border-rose-500 text-rose-400',
+                info: 'bg-slate-900 border-cyan-500 text-cyan-400',
+                warn: 'bg-slate-900 border-amber-500 text-amber-400'
+            };
+
+            toast.className = `pointer-events-auto border-l-4 ${colors[type] || colors.info} px-4 py-3 rounded-lg shadow-2xl border border-slate-800 max-w-xs transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <div class="font-bold text-xs uppercase tracking-wider">${title}</div>
+                <div class="text-xs text-slate-300 mt-0.5">${message}</div>
+            `;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ==========================================
+        // GENERATOR DATA HISTORIS & TICK REAL-TIME
+        // ==========================================
+        function generateInitialHistory(pairKey) {
+            const inst = INSTRUMENTS[pairKey];
+            const candles = [];
+            let price = inst.basePrice;
+            const now = Date.now();
+            let localBias = 0;
+
+            for (let i = state.maxCandles; i > 0; i--) {
+                if (i % 12 === 0) {
+                    localBias = (Math.random() - 0.5) * 0.6;
+                }
+                const open = price;
+                const move1 = (Math.random() - 0.5 + localBias) * inst.volatility * 2.2;
+                const move2 = (Math.random() - 0.5 + localBias) * inst.volatility * 2.2;
+                const close = Number((open + move1).toFixed(inst.decimals));
+                
+                const wickUp = Math.abs((Math.random() * inst.volatility * 1.4));
+                const wickDown = Math.abs((Math.random() * inst.volatility * 1.4));
+                const high = Number((Math.max(open, close) + wickUp).toFixed(inst.decimals));
+                const low = Number((Math.min(open, close) - wickDown).toFixed(inst.decimals));
+
+                candles.push({
+                    time: new Date(now - i * 60000),
+                    open,
+                    high,
+                    low,
+                    close
+                });
+                price = close;
+            }
+            return candles;
+        }
+
+        function processNextTick(forcedDirection = 0) {
+            const inst = INSTRUMENTS[state.currentPair];
+            const candles = state.candles;
+            let lastCandle = candles[candles.length - 1];
+
+            // Atur gelombang tren sintetis agar muncul pola pullback & engulfing alami
+            if (state.biasDuration <= 0) {
+                state.trendBias = (Math.random() - 0.5) * 0.55;
+                state.biasDuration = Math.floor(Math.random() * 25) + 15;
+            }
+            state.biasDuration--;
+
+            // Hitung perubahan harga tick
+            let delta = (Math.random() - 0.5 + state.trendBias) * inst.volatility;
+            if (forcedDirection !== 0) {
+                delta = forcedDirection * inst.volatility * 2.4;
+            }
+
+            let newPrice = Number((lastCandle.close + delta).toFixed(inst.decimals));
+            if (newPrice <= 0) newPrice = lastCandle.close;
+
+            state.tickCountInCandle++;
+
+            // Jika candle 1 menit selesai, buat candle baru
+            if (state.tickCountInCandle >= state.ticksPerCandle) {
+                state.tickCountInCandle = 0;
+                const newCandle = {
+                    time: new Date(),
+                    open: lastCandle.close,
+                    high: Math.max(lastCandle.close, newPrice),
+                    low: Math.min(lastCandle.close, newPrice),
+                    close: newPrice
+                };
+                candles.push(newCandle);
+                if (candles.length > state.maxCandles) {
+                    candles.shift();
+                }
+            } else {
+                // Update candle aktif saat ini
+                lastCandle.close = newPrice;
+                if (newPrice > lastCandle.high) lastCandle.high = newPrice;
+                if (newPrice < lastCandle.low) lastCandle.low = newPrice;
+            }
+
+            // Update status trade aktif (Hit TP / Hit SL)
+            updateActiveTrades(newPrice);
+
+            // Jalankan kalkulasi indikator & deteksi sinyal
+            const indicators = calculateIndicators(candles);
+            evaluateScalpingSignal(candles, indicators);
+
+            // Render ulang UI & Chart
+            updateUI(indicators);
+            drawCharts(candles, indicators);
+        }
+
+        // ==========================================
+        // KALKULASI INDIKATOR TEKNIKAL (EMA 9, EMA 21, BB 20, RSI 7)
+        // ==========================================
+        function calculateEMA(data, period) {
+            const k = 2 / (period + 1);
+            const emaArray = [];
+            let ema = data[0];
+            emaArray.push(ema);
+
+            for (let i = 1; i < data.length; i++) {
+                ema = data[i] * k + ema * (1 - k);
+                emaArray.push(ema);
+            }
+            return emaArray;
+        }
+
+        function calculateBollingerBands(closes, period = 20, mult = 2) {
+            const upper = [];
+            const lower = [];
+            const middle = [];
+
+            for (let i = 0; i < closes.length; i++) {
+                if (i < period - 1) {
+                    upper.push(null);
+                    lower.push(null);
+                    middle.push(null);
+                    continue;
+                }
+                const slice = closes.slice(i - period + 1, i + 1);
+                const mean = slice.reduce((a, b) => a + b, 0) / period;
+                const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / period;
+                const stdDev = Math.sqrt(variance);
+
+                middle.push(mean);
+                upper.push(mean + mult * stdDev);
+                lower.push(mean - mult * stdDev);
+            }
+            return { upper, middle, lower };
+        }
+
+        function calculateRSI(closes, period = 7) {
+            const rsi = new Array(closes.length).fill(50);
+            if (closes.length <= period) return rsi;
+
+            let gains = 0;
+            let losses = 0;
+
+            for (let i = 1; i <= period; i++) {
+                const diff = closes[i] - closes[i - 1];
+                if (diff >= 0) gains += diff;
+                else losses -= diff;
+            }
+
+            let avgGain = gains / period;
+            let avgLoss = losses / period;
+            rsi[period] = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+
+            for (let i = period + 1; i < closes.length; i++) {
+                const diff = closes[i] - closes[i - 1];
+                const gain = diff >= 0 ? diff : 0;
+                const loss = diff < 0 ? -diff : 0;
+
+                avgGain = (avgGain * (period - 1) + gain) / period;
+                avgLoss = (avgLoss * (period - 1) + loss) / period;
+
+                rsi[i] = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+            }
+            return rsi;
+        }
+
+        function calculateIndicators(candles) {
+            const closes = candles.map(c => c.close);
+            const ema9 = calculateEMA(closes, 9);
+            const ema21 = calculateEMA(closes, 21);
+            const bb = calculateBollingerBands(closes, 20, 2);
+            const rsi7 = calculateRSI(closes, 7);
+
+            return { ema9, ema21, bb, rsi7 };
+        }
+
+        // ==========================================
+        // DETEKTOR SINYAL CONFLUENCE SCALPING M1
+        // ==========================================
+        function evaluateScalpingSignal(candles, ind) {
+            const idx = candles.length - 1;
+            const prevIdx = idx - 1;
+            if (prevIdx < 1) return;
+
+            const curr = candles[idx];
+            const prev = candles[prevIdx];
+            const ema9 = ind.ema9[idx];
+            const ema21 = ind.ema21[idx];
+            const rsi = ind.rsi7[idx];
+            const inst = INSTRUMENTS[state.currentPair];
+
+            // 1. Trend Filter: EMA 9 vs EMA 21
+            const isUptrend = ema9 > ema21;
+            const isDowntrend = ema9 < ema21;
+
+            // 2. Momentum RSI (7)
+            const isOversoldBounce = rsi < 38 || (rsi >= 45 && rsi <= 65 && isUptrend);
+            const isOverboughtDrop = rsi > 62 || (rsi >= 35 && rsi <= 55 && isDowntrend);
+
+            // 3. Price Action: Engulfing atau Rejection Wick pada EMA 9
+            const currBody = Math.abs(curr.close - curr.open);
+            const prevBody = Math.abs(prev.close - prev.open);
+            const upperWick = curr.high - Math.max(curr.open, curr.close);
+            const lowerWick = Math.min(curr.open, curr.close) - curr.low;
+
+            const bullishEngulfing = curr.close > curr.open && prev.close < prev.open && curr.close >= prev.open && currBody > prevBody * 0.9;
+            const bullishRejection = curr.close > curr.open && lowerWick > currBody * 1.1 && curr.low <= ema9 * 1.0005;
+
+            const bearishEngulfing = curr.close < curr.open && prev.close > prev.open && curr.close <= prev.open && currBody > prevBody * 0.9;
+            const bearishRejection = curr.close < curr.open && upperWick > currBody * 1.1 && curr.high >= ema9 * 0.9995;
+
+            // Update teks checklist confluence di UI
+            const elTrend = document.getElementById('conf-trend');
+            const elRsi = document.getElementById('conf-rsi');
+            const elPa = document.getElementById('conf-pa');
+
+            if (isUptrend) {
+                elTrend.textContent = 'Bullish (EMA9 > 21)';
+                elTrend.className = 'font-mono font-semibold text-emerald-400';
+            } else if (isDowntrend) {
+                elTrend.textContent = 'Bearish (EMA9 < 21)';
+                elTrend.className = 'font-mono font-semibold text-rose-400';
+            } else {
+                elTrend.textContent = 'Sideways';
+                elTrend.className = 'font-mono font-semibold text-slate-400';
+            }
+
+            if (rsi <= 25) {
+                elRsi.textContent = `Oversold (${rsi.toFixed(1)})`;
+                elRsi.className = 'font-mono font-semibold text-emerald-400';
+            } else if (rsi >= 75) {
+                elRsi.textContent = `Overbought (${rsi.toFixed(1)})`;
+                elRsi.className = 'font-mono font-semibold text-rose-400';
+            } else {
+                elRsi.textContent = `Momentum (${rsi.toFixed(1)})`;
+                elRsi.className = 'font-mono font-semibold text-purple-300';
+            }
+
+            // Hitung Skor & Tentukan Sinyal
+            let action = 'WAIT';
+            let score = 30;
+
+            if (isUptrend && isOversoldBounce && (bullishEngulfing || bullishRejection || rsi < 28)) {
+                action = 'BUY';
+                score = bullishEngulfing ? 92 : (bullishRejection ? 86 : 81);
+                elPa.textContent = bullishEngulfing ? 'Bullish Engulfing' : (bullishRejection ? 'Bullish Pinbar/Wick' : 'Rebound Oversold');
+                elPa.className = 'font-mono font-semibold text-emerald-400';
+            } else if (isDowntrend && isOverboughtDrop && (bearishEngulfing || bearishRejection || rsi > 72)) {
+                action = 'SELL';
+                score = bearishEngulfing ? 92 : (bearishRejection ? 86 : 81);
+                elPa.textContent = bearishEngulfing ? 'Bearish Engulfing' : (bearishRejection ? 'Bearish Pinbar/Wick' : 'Rejection Overbought');
+                elPa.className = 'font-mono font-semibold text-rose-400';
+            } else {
+                score = isUptrend || isDowntrend ? 48 : 30;
+                elPa.textContent = curr.close > curr.open ? 'Candle Bullish' : 'Candle Bearish';
+                elPa.className = 'font-mono font-semibold text-slate-400';
+            }
+
+            // Update Level SL & TP berdasarkan harga saat ini
+            const slPips = parseFloat(document.getElementById('input-sl-pips').value) || inst.defaultSlPips;
+            const slDistance = slPips * inst.pipSize;
+            const entry = curr.close;
+
+            let sl, tp1, tp2;
+            if (action === 'SELL' || (!isUptrend && action === 'WAIT')) {
+                sl = entry + slDistance;
+                tp1 = entry - (slDistance * 1.5);
+                tp2 = entry - (slDistance * 2.0);
+            } else {
+                sl = entry - slDistance;
+                tp1 = entry + (slDistance * 1.5);
+                tp2 = entry + (slDistance * 2.0);
+            }
+
+            const prevAction = state.currentSignal.type;
+            state.currentSignal = {
+                type: action,
+                score,
+                entry: Number(entry.toFixed(inst.decimals)),
+                sl: Number(sl.toFixed(inst.decimals)),
+                tp1: Number(tp1.toFixed(inst.decimals)),
+                tp2: Number(tp2.toFixed(inst.decimals)),
+                timestamp: new Date()
+            };
+
+            // Jika sinyal baru terpicu (berubah dari WAIT ke BUY/SELL)
+            if (action !== 'WAIT' && prevAction !== action) {
+                playSignalSound(action);
+                showToast(
+                    `SINYAL ${action} SCALP (${inst.name})`,
+                    `Entry: ${state.currentSignal.entry} | Skor: ${score}%`,
+                    action === 'BUY' ? 'buy' : 'sell'
+                );
+
+                // Auto-log ke riwayat jika dicentang
+                if (document.getElementById('chk-autolog').checked) {
+                    recordTrade(state.currentSignal);
+                }
+            }
+        }
+
+        // ==========================================
+        // KALKULATOR RISK MANAGEMENT & LOT SIZE
+        // ==========================================
+        function updateRiskCalculator() {
+            const inst = INSTRUMENTS[state.currentPair];
+            const balance = parseFloat(document.getElementById('input-balance').value) || 1000;
+            const riskPct = parseFloat(document.getElementById('input-risk').value) || 1.0;
+            const slPips = parseFloat(document.getElementById('input-sl-pips').value) || inst.defaultSlPips;
+
+            const riskUsd = balance * (riskPct / 100);
+            // Lot = Risk($) / (SL Pips * Pip Value per Lot)
+            let lotSize = riskUsd / (slPips * inst.pipValuePerLot);
+            lotSize = Math.max(0.01, Math.min(50, lotSize));
+
+            document.getElementById('calc-lot').textContent = lotSize.toFixed(2);
+            document.getElementById('calc-risk-usd').textContent = `-$${riskUsd.toFixed(2)}`;
+            document.getElementById('unit-label').textContent = inst.unit;
+
+            return { lotSize: Number(lotSize.toFixed(2)), riskUsd };
+        }
+
+        // ==========================================
+        // MANAJEMEN RIWAYAT SINYAL & PAPER TRADE
+        // ==========================================
+        function recordTrade(signalObj, manualDirection = null) {
+            const inst = INSTRUMENTS[state.currentPair];
+            const { lotSize, riskUsd } = updateRiskCalculator();
+            const dir = manualDirection || (signalObj.type === 'WAIT' ? (state.trendBias >= 0 ? 'BUY' : 'SELL') : signalObj.type);
+
+            const slPips = parseFloat(document.getElementById('input-sl-pips').value) || inst.defaultSlPips;
+            const slDist = slPips * inst.pipSize;
+            const entry = state.candles[state.candles.length - 1].close;
+            const sl = dir === 'BUY' ? entry - slDist : entry + slDist;
+            const tp1 = dir === 'BUY' ? entry + slDist * 1.5 : entry - slDist * 1.5;
+            const tp2 = dir === 'BUY' ? entry + slDist * 2.0 : entry - slDist * 2.0;
+
+            const trade = {
+                id: Date.now() + Math.random(),
+                time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                pair: inst.name,
+                decimals: inst.decimals,
+                direction: dir,
+                entry: Number(entry.toFixed(inst.decimals)),
+                sl: Number(sl.toFixed(inst.decimals)),
+                tp1: Number(tp1.toFixed(inst.decimals)),
+                tp2: Number(tp2.toFixed(inst.decimals)),
+                lot: lotSize,
+                riskUsd: riskUsd,
+                status: 'ACTIVE', // ACTIVE, HIT TP1, HIT TP2, HIT SL
+                pnl: 0
+            };
+
+            state.trades.unshift(trade);
+            if (state.trades.length > 30) state.trades.pop();
+            renderTradeLog();
+        }
+
+        function updateActiveTrades(currentPrice) {
+            let changed = false;
+            state.trades.forEach(t => {
+                if (t.pair !== state.currentPair) return;
+                if (t.status === 'ACTIVE' || t.status === 'HIT TP1') {
+                    if (t.direction === 'BUY') {
+                        if (currentPrice <= t.sl && t.status === 'ACTIVE') {
+                            t.status = 'HIT SL';
+                            t.pnl = -t.riskUsd;
+                            changed = true;
+                        } else if (currentPrice >= t.tp2) {
+                            t.status = 'HIT TP2';
+                            t.pnl = t.riskUsd * 2.0;
+                            changed = true;
+                            playSignalSound('TP');
+                        } else if (currentPrice >= t.tp1 && t.status === 'ACTIVE') {
+                            t.status = 'HIT TP1';
+                            t.pnl = t.riskUsd * 1.5;
+                            changed = true;
+                            playSignalSound('TP');
+                        }
+                    } else { // SELL
+                        if (currentPrice >= t.sl && t.status === 'ACTIVE') {
+                            t.status = 'HIT SL';
+                            t.pnl = -t.riskUsd;
+                            changed = true;
+                        } else if (currentPrice <= t.tp2) {
+                            t.status = 'HIT TP2';
+                            t.pnl = t.riskUsd * 2.0;
+                            changed = true;
+                            playSignalSound('TP');
+                        } else if (currentPrice <= t.tp1 && t.status === 'ACTIVE') {
+                            t.status = 'HIT TP1';
+                            t.pnl = t.riskUsd * 1.5;
+                            changed = true;
+                            playSignalSound('TP');
+                        }
+                    }
+                }
+            });
+
+            if (changed) renderTradeLog();
+        }
+
+        function renderTradeLog() {
+            const tbody = document.getElementById('signal-log-body');
+            document.getElementById('log-count').textContent = state.trades.length;
+
+            if (state.trades.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="empty-log-row">
+                        <td colspan="9" class="py-8 text-center text-slate-500 font-sans">
+                            Menunggu sinyal confluence M1 muncul atau klik tombol <b class="text-slate-300">Paper Trade</b>...
+                        </td>
+                    </tr>`;
+                document.getElementById('stat-winrate').textContent = '0%';
+                document.getElementById('stat-pnl').textContent = '$0.00';
+                document.getElementById('stat-pnl').className = 'font-bold text-white';
+                return;
+            }
+
+            let closedCount = 0;
+            let winCount = 0;
+            let totalPnl = 0;
+
+            tbody.innerHTML = state.trades.map(t => {
+                if (t.status !== 'ACTIVE') {
+                    closedCount++;
+                    totalPnl += t.pnl;
+                    if (t.pnl > 0) winCount++;
+                }
+
+                const dirBadge = t.direction === 'BUY'
+                    ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">BUY</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold">SELL</span>`;
+
+                let statusBadge = '';
+                if (t.status === 'ACTIVE') {
+                    statusBadge = `<span class="inline-flex items-center gap-1 text-cyan-400"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>Active</span>`;
+                } else if (t.status.includes('TP')) {
+                    statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">${t.status}</span>`;
+                } else {
+                    statusBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">${t.status}</span>`;
+                }
+
+                const pnlDisplay = t.status === 'ACTIVE'
+                    ? `<span class="text-slate-500">Running</span>`
+                    : (t.pnl >= 0
+                        ? `<span class="text-emerald-400 font-bold">+$${t.pnl.toFixed(2)}</span>`
+                        : `<span class="text-rose-400 font-bold">-$${Math.abs(t.pnl).toFixed(2)}</span>`);
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-2 px-3 text-slate-400">${t.time}</td>
+                        <td class="py-2 px-3 font-bold text-white">${t.pair}</td>
+                        <td class="py-2 px-3">${dirBadge}</td>
+                        <td class="py-2 px-3 text-slate-200">${t.entry.toFixed(t.decimals)}</td>
+                        <td class="py-2 px-3 text-rose-400">${t.sl.toFixed(t.decimals)}</td>
+                        <td class="py-2 px-3 text-emerald-400">${t.tp1.toFixed(t.decimals)} <span class="text-slate-600">/</span> <span class="text-cyan-400">${t.tp2.toFixed(t.decimals)}</span></td>
+                        <td class="py-2 px-3 text-slate-300">${t.lot.toFixed(2)}</td>
+                        <td class="py-2 px-3">${statusBadge}</td>
+                        <td class="py-2 px-3 text-right">${pnlDisplay}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const winRate = closedCount > 0 ? Math.round((winCount / closedCount) * 100) : 0;
+            document.getElementById('stat-winrate').textContent = `${winRate}%`;
+            const pnlEl = document.getElementById('stat-pnl');
+            pnlEl.textContent = `${totalPnl >= 0 ? '+' : '-'}$${Math.abs(totalPnl).toFixed(2)}`;
+            pnlEl.className = `font-bold ${totalPnl > 0 ? 'text-emerald-400' : (totalPnl < 0 ? 'text-rose-400' : 'text-white')}`;
+        }
+
+        // ==========================================
+        // UPDATE DOM & TAMPILAN UI
+        // ==========================================
+        function updateUI(ind) {
+            const inst = INSTRUMENTS[state.currentPair];
+            const candles = state.candles;
+            const curr = candles[candles.length - 1];
+            const prev = candles[candles.length - 2] || curr;
+            const idx = candles.length - 1;
+
+            // Header Price & Color
+            const priceEl = document.getElementById('header-price');
+            priceEl.textContent = curr.close.toFixed(inst.decimals);
+            priceEl.className = `font-mono font-bold text-base sm:text-lg tabular-nums ${curr.close >= prev.close ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('header-spread').innerHTML = `Spread: <span class="text-cyan-400">${inst.spread}</span>`;
+
+            // Candle Countdown Timer
+            const remainingSecs = Math.max(0, Math.round(((state.ticksPerCandle - state.tickCountInCandle) / state.ticksPerCandle) * 59));
+            document.getElementById('candle-timer').textContent = `00:${remainingSecs.toString().padStart(2, '0')}`;
+
+            // OHLC & Legend Values
+            document.getElementById('legend-pair').textContent = inst.name;
+            document.getElementById('chart-watermark').textContent = `${inst.name} M1`;
+            document.getElementById('val-ema9').textContent = ind.ema9[idx].toFixed(inst.decimals);
+            document.getElementById('val-ema21').textContent = ind.ema21[idx].toFixed(inst.decimals);
+
+            document.getElementById('ohlc-o').textContent = curr.open.toFixed(inst.decimals);
+            document.getElementById('ohlc-h').textContent = curr.high.toFixed(inst.decimals);
+            document.getElementById('ohlc-l').textContent = curr.low.toFixed(inst.decimals);
+            document.getElementById('ohlc-c').textContent = curr.close.toFixed(inst.decimals);
+
+            // RSI Value
+            const rsiVal = ind.rsi7[idx];
+            const rsiEl = document.getElementById('val-rsi');
+            rsiEl.textContent = rsiVal.toFixed(1);
+            rsiEl.className = `px-1.5 py-0.5 rounded bg-slate-800 font-bold tabular-nums ${rsiVal >= 75 ? 'text-rose-400' : (rsiVal <= 25 ? 'text-emerald-400' : 'text-purple-400')}`;
+
+            // Signal Box Styling
+            const sig = state.currentSignal;
+            const card = document.getElementById('signal-card');
+            const actionEl = document.getElementById('signal-action');
+            const scoreBar = document.getElementById('signal-score-bar');
+            const scoreText = document.getElementById('signal-score-text');
+            const dot = document.getElementById('signal-dot');
+            const ping = document.getElementById('signal-ping');
+            const dirBadge = document.getElementById('setup-direction-badge');
+
+            scoreText.textContent = `${sig.score}%`;
+            scoreBar.style.width = `${sig.score}%`;
+            document.getElementById('signal-timestamp').textContent = new Date().toLocaleTimeString('id-ID');
+
+            if (sig.type === 'BUY') {
+                card.className = 'bg-terminal-panel border-2 border-emerald-500 rounded-xl p-4 shadow-xl transition-all duration-300 signal-buy-active';
+                actionEl.textContent = 'BUY SCALP';
+                actionEl.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-400 font-mono';
+                scoreBar.className = 'h-full bg-emerald-400 transition-all duration-300';
+                dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+                ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+                dirBadge.textContent = 'LONG / BUY';
+                dirBadge.className = 'text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+            } else if (sig.type === 'SELL') {
+                card.className = 'bg-terminal-panel border-2 border-rose-500 rounded-xl p-4 shadow-xl transition-all duration-300 signal-sell-active';
+                actionEl.textContent = 'SELL SCALP';
+                actionEl.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-rose-400 font-mono';
+                scoreBar.className = 'h-full bg-rose-400 transition-all duration-300';
+                dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
+                ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75';
+                dirBadge.textContent = 'SHORT / SELL';
+                dirBadge.className = 'text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30';
+            } else {
+                card.className = 'bg-terminal-panel border-2 border-terminal-border rounded-xl p-4 shadow-xl transition-all duration-300';
+                actionEl.textContent = 'WAIT / NO SETUP';
+                actionEl.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-400 font-mono';
+                scoreBar.className = 'h-full bg-amber-400 transition-all duration-300';
+                dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500';
+                ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75';
+                dirBadge.textContent = 'STANDBY';
+                dirBadge.className = 'text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300';
+            }
+
+            // Update Setup Levels
+            document.getElementById('level-entry').textContent = sig.entry.toFixed(inst.decimals);
+            document.getElementById('level-sl').textContent = sig.sl.toFixed(inst.decimals);
+            document.getElementById('level-tp1').textContent = sig.tp1.toFixed(inst.decimals);
+            document.getElementById('level-tp2').textContent = sig.tp2.toFixed(inst.decimals);
+
+            updateRiskCalculator();
+        }
+
+        // ==========================================
+        // RENDERER CHART CANDLESTICK & RSI (HTML5 CANVAS)
+        // ==========================================
+        function resizeCanvasToContainer(canvas) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            return { width: rect.width, height: rect.height, ctx };
+        }
+
+        function drawCharts(candles, ind) {
+            drawMainChart(candles, ind);
+            drawRsiChart(ind.rsi7);
+        }
+
+        function drawMainChart(candles, ind) {
+            const canvas = document.getElementById('main-chart');
+            if (!canvas) return;
+            const { width, height, ctx } = resizeCanvasToContainer(canvas);
+            const inst = INSTRUMENTS[state.currentPair];
+
+            ctx.clearRect(0, 0, width, height);
+
+            const paddingRight = 68;
+            const paddingTop = 18;
+            const paddingBottom = 22;
+            const plotWidth = width - paddingRight;
+            const plotHeight = height - paddingTop - paddingBottom;
+
+            // Cari Min & Max harga untuk skala Y
+            let minPrice = Infinity;
+            let maxPrice = -Infinity;
+
+            candles.forEach((c, i) => {
+                minPrice = Math.min(minPrice, c.low);
+                maxPrice = Math.max(maxPrice, c.high);
+                if (ind.bb.lower[i] !== null) minPrice = Math.min(minPrice, ind.bb.lower[i]);
+                if (ind.bb.upper[i] !== null) maxPrice = Math.max(maxPrice, ind.bb.upper[i]);
+            });
+
+            // Sertakan garis SL/TP sinyal aktif dalam skala jika berdekatan
+            const sig = state.currentSignal;
+            if (sig.type !== 'WAIT') {
+                minPrice = Math.min(minPrice, sig.sl, sig.tp2);
+                maxPrice = Math.max(maxPrice, sig.sl, sig.tp2);
+            }
+
+            const priceMargin = (maxPrice - minPrice) * 0.08 || inst.volatility;
+            minPrice -= priceMargin;
+            maxPrice += priceMargin;
+            const priceRange = maxPrice - minPrice;
+
+            const priceToY = (p) => paddingTop + ((maxPrice - p) / priceRange) * plotHeight;
+            const stepX = plotWidth / state.maxCandles;
+
+            // 1. Grid Horizontal & Label Harga Sumbu Y
+            ctx.strokeStyle = '#161e2e';
+            ctx.lineWidth = 1;
+            ctx.font = '11px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'left';
+
+            const gridLines = 5;
+            for (let i = 0; i <= gridLines; i++) {
+                const y = paddingTop + (plotHeight / gridLines) * i;
+                const priceLabel = maxPrice - (priceRange / gridLines) * i;
+
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(plotWidth, y);
+                ctx.stroke();
+
+                ctx.fillText(priceLabel.toFixed(inst.decimals), plotWidth + 6, y + 4);
+            }
+
+            // 2. Bollinger Bands Area & Lines
+            ctx.beginPath();
+            let started = false;
+            for (let i = 0; i < candles.length; i++) {
+                if (ind.bb.upper[i] === null) continue;
+                const x = i * stepX + stepX / 2;
+                const y = priceToY(ind.bb.upper[i]);
+                if (!started) { ctx.moveTo(x, y); started = true; }
+                else ctx.lineTo(x, y);
+            }
+            for (let i = candles.length - 1; i >= 0; i--) {
+                if (ind.bb.lower[i] === null) continue;
+                const x = i * stepX + stepX / 2;
+                const y = priceToY(ind.bb.lower[i]);
+                ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(99, 102, 241, 0.06)';
+            ctx.fill();
+
+            // Garis Upper & Lower BB
+            ['upper', 'lower'].forEach(band => {
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+                ctx.lineWidth = 1;
+                let s = false;
+                for (let i = 0; i < candles.length; i++) {
+                    if (ind.bb[band][i] === null) continue;
+                    const x = i * stepX + stepX / 2;
+                    const y = priceToY(ind.bb[band][i]);
+                    if (!s) { ctx.moveTo(x, y); s = true; }
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            });
+
+            // 3. Candlesticks
+            const candleWidth = Math.max(3, stepX * 0.65);
+            candles.forEach((c, i) => {
+                const xCenter = i * stepX + stepX / 2;
+                const isBull = c.close >= c.open;
+                const color = isBull ? '#10b981' : '#f43f5e';
+
+                const yHigh = priceToY(c.high);
+                const yLow = priceToY(c.low);
+                const yOpen = priceToY(c.open);
+                const yClose = priceToY(c.close);
+
+                // Wick
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.2;
+                ctx.moveTo(xCenter, yHigh);
+                ctx.lineTo(xCenter, yLow);
+                ctx.stroke();
+
+                // Body
+                const bodyTop = Math.min(yOpen, yClose);
+                const bodyHeight = Math.max(1.5, Math.abs(yClose - yOpen));
+                ctx.fillStyle = color;
+                ctx.fillRect(xCenter - candleWidth / 2, bodyTop, candleWidth, bodyHeight);
+            });
+
+            // 4. EMA 9 (Cyan) & EMA 21 (Amber)
+            const drawLine = (dataArr, color, widthPx) => {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = widthPx;
+                dataArr.forEach((val, i) => {
+                    const x = i * stepX + stepX / 2;
+                    const y = priceToY(val);
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            };
+            drawLine(ind.ema21, '#f59e0b', 1.6);
+            drawLine(ind.ema9, '#22d3ee', 1.8);
+
+            // 5. Garis Setup Entry / SL / TP1 jika sinyal aktif
+            if (sig.type !== 'WAIT') {
+                const drawLevelLine = (priceVal, color, label) => {
+                    const y = priceToY(priceVal);
+                    ctx.save();
+                    ctx.setLineDash([4, 4]);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(plotWidth, y);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.fillStyle = color;
+                    ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                    ctx.fillText(label, 8, y - 4);
+                };
+                drawLevelLine(sig.sl, '#f43f5e', `SL ${sig.sl.toFixed(inst.decimals)}`);
+                drawLevelLine(sig.tp1, '#10b981', `TP1 ${sig.tp1.toFixed(inst.decimals)}`);
+            }
+
+            // 6. Garis & Badge Harga Live Terkini di Sumbu Y
+            const lastCandle = candles[candles.length - 1];
+            const lastY = priceToY(lastCandle.close);
+            const isLastBull = lastCandle.close >= lastCandle.open;
+            const tagColor = isLastBull ? '#10b981' : '#f43f5e';
+
+            ctx.save();
+            ctx.setLineDash([2, 2]);
+            ctx.strokeStyle = tagColor;
+            ctx.beginPath();
+            ctx.moveTo(0, lastY);
+            ctx.lineTo(plotWidth, lastY);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = tagColor;
+            ctx.beginPath();
+            ctx.roundRect(plotWidth + 2, lastY - 9, paddingRight - 4, 18, 4);
+            ctx.fill();
+
+            ctx.fillStyle = '#090d16';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillText(lastCandle.close.toFixed(inst.decimals), plotWidth + 6, lastY + 3.5);
+        }
+
+        function drawRsiChart(rsiData) {
+            const canvas = document.getElementById('rsi-chart');
+            if (!canvas) return;
+            const { width, height, ctx } = resizeCanvasToContainer(canvas);
+
+            ctx.clearRect(0, 0, width, height);
+
+            const paddingRight = 68;
+            const paddingTop = 10;
+            const paddingBottom = 10;
+            const plotWidth = width - paddingRight;
+            const plotHeight = height - paddingTop - paddingBottom;
+
+            const rsiToY = (val) => paddingTop + ((100 - val) / 100) * plotHeight;
+
+            // Zona Overbought (75) & Oversold (25)
+            const y75 = rsiToY(75);
+            const y25 = rsiToY(25);
+            const y50 = rsiToY(50);
+
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.06)';
+            ctx.fillRect(0, paddingTop, plotWidth, y75 - paddingTop);
+
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.06)';
+            ctx.fillRect(0, y25, plotWidth, (paddingTop + plotHeight) - y25);
+
+            // Garis Batas 75, 50, 25
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 1;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#64748b';
+
+            [
+                { y: y75, color: 'rgba(244, 63, 94, 0.4)', label: '75' },
+                { y: y50, color: 'rgba(100, 116, 139, 0.3)', label: '50' },
+                { y: y25, color: 'rgba(16, 185, 129, 0.4)', label: '25' }
+            ].forEach(lvl => {
+                ctx.strokeStyle = lvl.color;
+                ctx.beginPath();
+                ctx.moveTo(0, lvl.y);
+                ctx.lineTo(plotWidth, lvl.y);
+                ctx.stroke();
+                ctx.fillText(lvl.label, plotWidth + 8, lvl.y + 3);
+            });
+            ctx.restore();
+
+            // Kurva RSI (7)
+            const stepX = plotWidth / state.maxCandles;
+            ctx.beginPath();
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 1.8;
+
+            rsiData.forEach((val, i) => {
+                const x = i * stepX + stepX / 2;
+                const y = rsiToY(val);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+
+        // ==========================================
+        // KONTROL SIMULASI & EVENT LISTENERS
+        // ==========================================
+        function startSimulation() {
+            if (tickInterval) clearInterval(tickInterval);
+            tickInterval = setInterval(() => {
+                if (state.isRunning) {
+                    processNextTick();
+                }
+            }, state.tickSpeedMs);
+        }
+
+        function switchPair(newPair) {
+            state.currentPair = newPair;
+            const inst = INSTRUMENTS[newPair];
+            document.getElementById('input-sl-pips').value = inst.defaultSlPips;
+            state.candles = generateInitialHistory(newPair);
+            state.tickCountInCandle = 0;
+            state.currentSignal.type = 'WAIT';
+            processNextTick();
+            showToast('Instrumen Diganti', `Memuat data M1 untuk ${inst.name}`, 'info');
+        }
+
+        // Event Listeners
+        document.getElementById('pair-select').addEventListener('change', (e) => {
+            switchPair(e.target.value);
+        });
+
+        document.getElementById('btn-toggle-sim').addEventListener('click', () => {
+            state.isRunning = !state.isRunning;
+            const btn = document.getElementById('btn-toggle-sim');
+            const ind = document.getElementById('sim-indicator');
+            const txt = document.getElementById('sim-text');
+
+            if (state.isRunning) {
+                btn.className = 'px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition cursor-pointer';
+                ind.className = 'w-2 h-2 rounded-full bg-white animate-pulse';
+                txt.textContent = 'Live Tick Aktif';
+            } else {
+                btn.className = 'px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-amber-600/20 transition cursor-pointer';
+                ind.className = 'w-2 h-2 rounded-full bg-slate-900';
+                txt.textContent = 'Simulasi Dijeda';
+            }
+        });
+
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.speed-btn').forEach(b => {
+                    b.className = 'speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition';
+                });
+                btn.className = 'speed-btn px-2 py-1 rounded-md bg-slate-700 text-white font-semibold transition';
+                state.tickSpeedMs = parseInt(btn.dataset.speed, 10);
+                startSimulation();
+            });
+        });
+
+        document.getElementById('btn-audio').addEventListener('click', () => {
+            state.audioEnabled = !state.audioEnabled;
+            const btn = document.getElementById('btn-audio');
+            if (state.audioEnabled) {
+                btn.className = 'p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-400 transition flex items-center gap-1.5 text-xs font-medium';
+                btn.innerHTML = `<i data-lucide="volume-2" class="w-4 h-4"></i><span class="hidden sm:inline">Audio ON</span>`;
+                playSignalSound('TP');
+            } else {
+                btn.className = 'p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-500 transition flex items-center gap-1.5 text-xs font-medium';
+                btn.innerHTML = `<i data-lucide="volume-x" class="w-4 h-4"></i><span class="hidden sm:inline">Audio OFF</span>`;
+            }
+            lucide.createIcons();
+        });
+
+        // Tombol Simulasi Setup Valid (Memaksa pergerakan impulse untuk melihat sinyal BUY/SELL langsung)
+        document.getElementById('btn-force-signal').addEventListener('click', () => {
+            const idx = state.candles.length - 1;
+            const ind = calculateIndicators(state.candles);
+            const isUp = ind.ema9[idx] >= ind.ema21[idx];
+            state.trendBias = isUp ? 0.45 : -0.45;
+            state.biasDuration = 15;
+            // Dorong 3 tick beruntun sesuai trend untuk memicu engulfing/momentum
+            processNextTick(isUp ? 1 : -1);
+            processNextTick(isUp ? 1 : -1);
+            processNextTick(isUp ? 1 : -1);
+        });
+
+        // Tombol Eksekusi Paper Trade Manual
+        document.getElementById('btn-paper-trade').addEventListener('click', () => {
+            recordTrade(state.currentSignal);
+            const lastTrade = state.trades[0];
+            showToast(
+                `Order Paper Trade Terbuka`,
+                `${lastTrade.direction} ${lastTrade.lot} Lot ${lastTrade.pair} @ ${lastTrade.entry}`,
+                lastTrade.direction === 'BUY' ? 'buy' : 'sell'
+            );
+        });
+
+        // Bersihkan Log
+        document.getElementById('btn-clear-log').addEventListener('click', () => {
+            state.trades = [];
+            renderTradeLog();
+            showToast('Riwayat Dibersihkan', 'Semua catatan sinyal & paper trade telah dihapus.', 'info');
+        });
+
+        // Input Kalkulator Risiko Real-Time
+        ['input-balance', 'input-risk', 'input-sl-pips'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                updateRiskCalculator();
+                const ind = calculateIndicators(state.candles);
+                evaluateScalpingSignal(state.candles, ind);
+                updateUI(ind);
+                drawCharts(state.candles, ind);
+            });
+        });
+
+        // Responsif saat ukuran layar berubah
+        window.addEventListener('resize', () => {
+            if (state.candles.length > 0) {
+                const ind = calculateIndicators(state.candles);
+                drawCharts(state.candles, ind);
+            }
+        });
+
+        // Inisialisasi Awal saat Halaman Dimuat
+        window.onload = function () {
+            state.candles = generateInitialHistory(state.currentPair);
+            const ind = calculateIndicators(state.candles);
+            evaluateScalpingSignal(state.candles, ind);
+            updateUI(ind);
+            drawCharts(state.candles, ind);
+            startSimulation();
+        };
+    </script>
+</body>
+</html>
